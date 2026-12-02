@@ -335,7 +335,7 @@ public class BlueprintRenderer implements AutoCloseable
         final Minecraft minecraft = Minecraft.getInstance();
         final long gameTime = minecraft.level.getGameTime();
         final float partialTicks = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        final Vec3 viewPosition = minecraft.gameRenderer.mainCamera().position();
+        final Vec3 viewPosition = minecraft.gameRenderer.getMainCamera().position();
         final Vec3 realRoot = Vec3.atLowerCornerOf(anchorPos).subtract(viewPosition);
 
         final PoseStack poseStack = ctx.getPoseStack();
@@ -345,7 +345,7 @@ public class BlueprintRenderer implements AutoCloseable
         final Vec3 cullOffset;
         if (GhostSettings.extractCache() && MatrixUtil.isPureTranslation(poseStack.last().pose()))
         {
-            frustum = minecraft.gameRenderer.mainCamera().getCullFrustum();
+            frustum = minecraft.gameRenderer.getMainCamera().getCullFrustum();
             final org.joml.Matrix4f callerPose = poseStack.last().pose();
             cullOffset = Vec3.atLowerCornerOf(anchorPos).add(callerPose.m30(), callerPose.m31(), callerPose.m32());
         }
@@ -625,7 +625,7 @@ public class BlueprintRenderer implements AutoCloseable
             tickPreviewBlockEntity(minecraft, anchorPos, tileEntity, gameTime);
             final boolean visible = !cache || isVisible(dispatcher, tileEntity, frustum, cullOffset);
             final BlockEntityRenderState state = blockEntityStates.state(tileEntity, visible, gameTime, !cache || isAnimated(tileEntity),
-                be -> dispatcher.tryExtractRenderState(be, partialTicks, null, false));
+                be -> dispatcher.tryExtractRenderState(be, partialTicks, null));
             if (state == null)
             {
                 continue;
@@ -641,7 +641,7 @@ public class BlueprintRenderer implements AutoCloseable
 
     private CameraRenderState cameraState(final Minecraft minecraft)
     {
-        final Camera camera = minecraft.gameRenderer.mainCamera();
+        final Camera camera = minecraft.gameRenderer.getMainCamera();
         final CameraRenderState state = new CameraRenderState();
         state.initialized = true;
         state.pos = camera.position();
@@ -802,13 +802,6 @@ public class BlueprintRenderer implements AutoCloseable
         public VertexConsumer setUv2(final int u, final int v)
         {
             delegate.setUv2(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv3(final float u, final float v)
-        {
-            delegate.setUv3(u, v);
             return this;
         }
 

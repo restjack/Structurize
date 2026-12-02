@@ -1,16 +1,16 @@
 package com.ldtteam.structurize.client.rendertask.util;
 
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.textures.AddressMode;
-import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-import net.minecraft.client.renderer.BindGroupLayouts;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -35,9 +35,8 @@ public final class RenderTypes
     }
 
     /*
-     * Depth: since 26.1 the game renders with reversed depth (near = 1, cleared = 0); every vanilla world pipeline tests
-     * GREATER_THAN_OR_EQUAL. So 1.21's LEQUAL ("in front of blocks") is GREATER_THAN_OR_EQUAL here and its GREATER
-     * ("hidden behind blocks") is LESS_THAN.
+     * Depth: Minecraft 26.1.2 still renders with forward depth (vanilla world pipelines test LESS_THAN_OR_EQUAL), as in 1.21;
+     * 26.3 switched to reversed depth.
      */
 
     /**
@@ -78,25 +77,25 @@ public final class RenderTypes
 
     public static final RenderType LINES_OUTSIDE_BLOCKS = positionColor(
         "structurize:lines_outside_blocks",
-        com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES,
+        VertexFormat.Mode.TRIANGLES,
         BlendFunction.TRANSLUCENT,
-        CompareOp.GREATER_THAN_OR_EQUAL,
+        CompareOp.LESS_THAN_OR_EQUAL,
         false,
         true,
         1024);
 
     public static final RenderType LINES_INSIDE_BLOCKS = positionColor(
         "structurize:lines_inside_blocks",
-        com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES,
+        VertexFormat.Mode.TRIANGLES,
         BlendFunction.TRANSLUCENT,
-        CompareOp.LESS_THAN,
+        CompareOp.GREATER_THAN,
         false,
         true,
         1024);
 
     public static final RenderType GLINT_LINES = positionColor(
         "structurize_glint_lines",
-        com.mojang.renderpearl.api.pipeline.PrimitiveTopology.DEBUG_LINES,
+        VertexFormat.Mode.DEBUG_LINES,
         BlendFunction.ADDITIVE,
         CompareOp.ALWAYS_PASS,
         false,
@@ -105,7 +104,7 @@ public final class RenderTypes
 
     public static final RenderType GLINT_LINES_WITH_WIDTH = positionColor(
         "structurize_glint_lines_with_width",
-        com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES,
+        VertexFormat.Mode.TRIANGLES,
         BlendFunction.ADDITIVE,
         CompareOp.ALWAYS_PASS,
         true,
@@ -114,34 +113,34 @@ public final class RenderTypes
 
     public static final RenderType LINES = positionColor(
         "structurize_lines",
-        com.mojang.renderpearl.api.pipeline.PrimitiveTopology.DEBUG_LINES,
+        VertexFormat.Mode.DEBUG_LINES,
         BlendFunction.TRANSLUCENT,
-        CompareOp.GREATER_THAN_OR_EQUAL,
+        CompareOp.LESS_THAN_OR_EQUAL,
         false,
         false,
         1 << 14);
 
     public static final RenderType LINES_WITH_WIDTH = positionColor(
         "structurize_lines_with_width",
-        com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES,
+        VertexFormat.Mode.TRIANGLES,
         BlendFunction.TRANSLUCENT,
-        CompareOp.GREATER_THAN_OR_EQUAL,
+        CompareOp.LESS_THAN_OR_EQUAL,
         true,
         true,
         1 << 13);
 
     public static final RenderType COLORED_TRIANGLES = positionColor(
         "structurize_colored_triangles",
-        com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES,
+        VertexFormat.Mode.TRIANGLES,
         BlendFunction.TRANSLUCENT,
-        CompareOp.GREATER_THAN_OR_EQUAL,
+        CompareOp.LESS_THAN_OR_EQUAL,
         true,
         true,
         1 << 13);
 
     public static final RenderType COLORED_TRIANGLES_NC_ND = positionColor(
         "structurize_colored_triangles_nc_nd",
-        com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES,
+        VertexFormat.Mode.TRIANGLES,
         BlendFunction.TRANSLUCENT,
         CompareOp.ALWAYS_PASS,
         false,
@@ -150,14 +149,13 @@ public final class RenderTypes
 
     private static final RenderPipeline ENTITY_ICON_PIPELINE = register(RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
         .withLocation(Identifier.fromNamespaceAndPath("structurize", "pipeline/entity_icon"))
-        .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-        .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+        .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+        .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+        .withSampler("Sampler0")
         .withVertexShader("core/position_tex")
         .withFragmentShader("core/position_tex")
         .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-        .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
-        .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS)
+        .withVertexFormat(DefaultVertexFormat.POSITION_TEX, VertexFormat.Mode.QUADS)
         .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .build(), "TEXTURED");
 
@@ -169,7 +167,7 @@ public final class RenderTypes
      * FX1: the unlit blueprint ghost. POSITION_TEX_COLOR over the block atlas, drawn with Iris' TEXTURED program under
      * a shader pack. Iris only widens BLOCK, ENTITY, ENTITY_GLINT_SPECIAL and POSITION_TEX_LIGHTMAP_COLOR vertices
      * (MixinBufferBuilder), so this format skips its per-quad normal/tangent/mid-block work, which is what kept a large
-     * ghost at ~24 fps under shaders. Depth like vanilla's translucent block pipeline (reversed-Z GREATER_THAN_OR_EQUAL,
+     * ghost at ~24 fps under shaders. Depth like vanilla's translucent block pipeline (LESS_THAN_OR_EQUAL,
      * write); the translucent variant sorts on upload like vanilla's translucent moving block type.
      */
     private static final RenderPipeline GHOST_UNLIT_OPAQUE_PIPELINE = register(ghostUnlitPipeline("ghost_unlit_opaque", ColorTargetState.DEFAULT), "TEXTURED");
@@ -186,14 +184,13 @@ public final class RenderTypes
     {
         return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath("structurize", "pipeline/" + name))
-            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+            .withSampler("Sampler0")
             .withVertexShader("core/position_tex_color")
             .withFragmentShader("core/position_tex_color")
             .withColorTargetState(colorTarget)
-            .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-            .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS)
+            .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
             .withDepthStencilState(DepthStencilState.DEFAULT)
             .build();
     }
@@ -214,7 +211,7 @@ public final class RenderTypes
     }
 
     private static RenderType positionColor(final String name,
-        final com.mojang.renderpearl.api.pipeline.PrimitiveTopology mode,
+        final VertexFormat.Mode mode,
         final BlendFunction blendFunction,
         final CompareOp depthTest,
         final boolean writeDepth,
@@ -223,14 +220,13 @@ public final class RenderTypes
     {
         final RenderPipeline pipeline = register(RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath("structurize", "pipeline/" + name.substring(name.indexOf(':') + 1)))
-            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
             .withVertexShader("core/position_color")
             .withFragmentShader("core/position_color")
             .withColorTargetState(new ColorTargetState(blendFunction))
             .withCull(cull)
-            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
-            .withPrimitiveTopology(mode)
+            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, mode)
             .withDepthStencilState(new DepthStencilState(depthTest, writeDepth))
             .build(), "BASIC");
         return RenderType.create(name, RenderSetup.builder(pipeline).createRenderSetup());

@@ -26,15 +26,15 @@ import static net.minecraft.core.Direction.WEST;
 {
     public static final List<FacingFixer> MIRROR_FIXERS = new ArrayList<>();
 
-    public static final FacingFixer GLAZED_TERRACOTA_SPECIAL = mirrorFixer(bs -> bs.getBlock() == Blocks.GLAZED_TERRACOTTA.pick(DyeColor.LIGHT_GRAY) ||
-            bs.getBlock() == Blocks.GLAZED_TERRACOTTA.pick(DyeColor.PINK) ||
-            bs.getBlock() == Blocks.GLAZED_TERRACOTTA.pick(DyeColor.BLUE) ||
-            bs.getBlock() == Blocks.GLAZED_TERRACOTTA.pick(DyeColor.CYAN),
+    public static final FacingFixer GLAZED_TERRACOTA_SPECIAL = mirrorFixer(bs -> bs.getBlock() == Blocks.LIGHT_GRAY_GLAZED_TERRACOTTA ||
+            bs.getBlock() == Blocks.PINK_GLAZED_TERRACOTTA ||
+            bs.getBlock() == Blocks.BLUE_GLAZED_TERRACOTTA ||
+            bs.getBlock() == Blocks.CYAN_GLAZED_TERRACOTTA,
         GlazedTerracottaBlock.FACING,
         FacingMapping.SOUTH_EAST_AND_NORTH_WEST);
 
     public static final FacingFixer GLAZED_TERRACOTA_MAJORITY = mirrorFixer(bs -> bs.getBlock() instanceof GlazedTerracottaBlock &&
-            bs.getBlock() != Blocks.GLAZED_TERRACOTTA.pick(DyeColor.MAGENTA),
+            bs.getBlock() != Blocks.MAGENTA_GLAZED_TERRACOTTA,
         GlazedTerracottaBlock.FACING,
         FacingMapping.NORTH_EAST_AND_SOUTH_WEST);
 

@@ -20,7 +20,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.HangingEntity;
@@ -898,7 +897,7 @@ public class Blueprint implements IFakeLevelBlockGetter
         final Entity finalEntity = EntityType.loadEntityRecursive(
             entityInfo,
             world,
-            new EntitySpawnRequest(EntitySpawnReason.LOAD, false),
+            EntitySpawnReason.LOAD,
             loaded -> loaded);
 
         if (finalEntity != null)

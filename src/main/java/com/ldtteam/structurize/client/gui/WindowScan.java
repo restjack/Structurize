@@ -31,7 +31,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -474,7 +474,7 @@ public class WindowScan extends AbstractWindowSkeleton
             // LEASH_KNOT, while not directly serializable, still serializes as part of the mob
             // and drops a lead, so we should alert builders that it exists in the scan
             if (!entities.containsKey(entity.getName().getString())
-                && (entity.getType().canSerialize() || entity.getType().equals(EntityTypes.LEASH_KNOT))
+                && (entity.getType().canSerialize() || entity.getType().equals(EntityType.LEASH_KNOT))
                 && (filter.isEmpty() || (entity.getName().getString().toLowerCase(Locale.US).contains(filter.toLowerCase(Locale.US))
                 || (entity.toString().toLowerCase(Locale.US).contains(filter.toLowerCase(Locale.US))))))
             {
@@ -607,15 +607,15 @@ public class WindowScan extends AbstractWindowSkeleton
             {
                 final EntityType entity = tempEntities.get(index);
                 ItemStack entityIcon = entity.create(Minecraft.getInstance().level, EntitySpawnReason.LOAD).getPickResult();
-                if (entity == EntityTypes.GLOW_ITEM_FRAME)
+                if (entity == EntityType.GLOW_ITEM_FRAME)
                 {
                     entityIcon = new ItemStack(Items.GLOW_ITEM_FRAME);
                 }
-                else if (entity == EntityTypes.ITEM_FRAME)
+                else if (entity == EntityType.ITEM_FRAME)
                 {
                     entityIcon = new ItemStack(Items.ITEM_FRAME);
                 }
-                else if (entity == EntityTypes.MINECART)
+                else if (entity == EntityType.MINECART)
                 {
                     entityIcon = new ItemStack(Items.MINECART);
                 }

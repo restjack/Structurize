@@ -88,7 +88,7 @@ public class TagSubstitutionRenderer implements BlockEntityRenderer<BlockEntityT
         if (replacementEntity != null)
         {
             final BlockEntityRenderState nestedState = context.blockEntityRenderDispatcher()
-                .tryExtractRenderState(replacementEntity, state.partialTick, null, false);
+                .tryExtractRenderState(replacementEntity, state.partialTick, null);
             if (nestedState != null)
             {
                 context.blockEntityRenderDispatcher().submit(nestedState, poseStack, collector, camera);

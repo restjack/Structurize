@@ -1,7 +1,7 @@
 package com.ldtteam.structurize.client.compat;
 
 import com.ldtteam.structurize.api.util.Log;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.neoforged.fml.ModList;
 
 import java.lang.reflect.Method;

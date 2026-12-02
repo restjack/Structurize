@@ -78,7 +78,7 @@ public class VertexRecorderUnlitTest
         final VertexRecorder recorder = bakedQuads(4, FULL_LIGHT);
         final PoseStack pose = new PoseStack();
         pose.translate(5f, 6f, 7f);
-        pose.rotate(new Quaternionf().rotationY((float) Math.toRadians(33)));
+        pose.mulPose(new Quaternionf().rotationY((float) Math.toRadians(33)));
 
         final Logging target = new Logging();
         recorder.replayUnlit(target, pose.last());
@@ -124,7 +124,7 @@ public class VertexRecorderUnlitTest
             @Override public VertexConsumer setUv(float u, float v) { calls.add("uv " + u + " " + v); return this; }
             @Override public VertexConsumer setUv1(int u, int v) { calls.add("uv1 " + u + " " + v); return this; }
             @Override public VertexConsumer setUv2(int u, int v) { calls.add("uv2 " + u + " " + v); return this; }
-            @Override public VertexConsumer setUv3(float u, float v) { calls.add("uv3 " + u + " " + v); return this; }
+            public VertexConsumer setUv3(float u, float v) { calls.add("uv3 " + u + " " + v); return this; }
             @Override public VertexConsumer setNormal(float x, float y, float z) { calls.add("normal " + x + " " + y + " " + z); return this; }
             @Override public VertexConsumer setLineWidth(float width) { calls.add("width " + width); return this; }
         };
@@ -162,7 +162,7 @@ public class VertexRecorderUnlitTest
         @Override public VertexConsumer setUv(float u, float v) { calls.add("uv " + u + " " + v); return this; }
         @Override public VertexConsumer setUv1(int u, int v) { uv1++; return this; }
         @Override public VertexConsumer setUv2(int u, int v) { uv2++; return this; }
-        @Override public VertexConsumer setUv3(float u, float v) { calls.add("uv3"); return this; }
+        public VertexConsumer setUv3(float u, float v) { calls.add("uv3"); return this; }
         @Override public VertexConsumer setNormal(float x, float y, float z) { normals++; return this; }
         @Override public VertexConsumer setLineWidth(float width) { calls.add("width"); return this; }
     }

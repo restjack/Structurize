@@ -1,6 +1,5 @@
 package com.ldtteam.structurize.config;
 
-import com.ldtteam.common.config.LegacyConfigMigration;
 import com.ldtteam.structurize.config.AbstractConfiguration.ConfigWatcher;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -47,7 +46,7 @@ public class Configuration
     public Configuration(final ModContainer modContainer, final IEventBus modBus)
     {
         final Pair<ServerConfiguration, ModConfig> ser =
-            register(ServerConfiguration::new, ModConfig.Type.SYNCED, modContainer, modBus);
+            register(ServerConfiguration::new, ModConfig.Type.SERVER, modContainer, modBus);
         server = ser.getRight();
         serverConfig = ser.getLeft();
 
@@ -87,7 +86,6 @@ public class Configuration
 
         final Pair<T, ModConfigSpec> built = new ModConfigSpec.Builder().configure(factory);
         final ModConfig modConfig = ConfigTracker.INSTANCE.registerConfig(type, built.getRight(), modContainer);
-        LegacyConfigMigration.migrate(modConfig, modBus);
         return Pair.of(built.getLeft(), modConfig);
     }
 

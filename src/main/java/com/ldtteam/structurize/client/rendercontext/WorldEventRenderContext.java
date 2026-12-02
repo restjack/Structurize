@@ -58,7 +58,7 @@ public class WorldEventRenderContext
         mainHandItem = clientPlayer.getMainHandItem();
         clientRenderDist = Minecraft.getInstance().options.renderDistance().get();
 
-        final Vec3 cameraPos = Minecraft.getInstance().gameRenderer.mainCamera().position();
+        final Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().position();
         poseStack.pushPose();
         poseStack.translate(-cameraPos.x(), -cameraPos.y(), -cameraPos.z());
 

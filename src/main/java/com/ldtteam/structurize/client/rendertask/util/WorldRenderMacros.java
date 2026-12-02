@@ -987,13 +987,13 @@ public class WorldRenderMacros extends UiRenderMacros
 
         final EntityRenderDispatcher erm = Minecraft.getInstance().getEntityRenderDispatcher();
         final int cap = text.size();
-        if (cap > 0 && Minecraft.getInstance().gameRenderer.mainCamera().position().distanceToSqr(worldPos.getX(), worldPos.getY(), worldPos.getZ()) <= MAX_DEBUG_TEXT_RENDER_DIST_SQUARED)
+        if (cap > 0 && Minecraft.getInstance().gameRenderer.getMainCamera().position().distanceToSqr(worldPos.getX(), worldPos.getY(), worldPos.getZ()) <= MAX_DEBUG_TEXT_RENDER_DIST_SQUARED)
         {
             final Font fontrenderer = Minecraft.getInstance().font;
 
             matrixStack.pushPose();
             matrixStack.translate(renderPos.getX() + 0.5d, renderPos.getY() + 0.6d, renderPos.getZ() + 0.5d);
-            matrixStack.rotate(erm.camera.rotation());
+            matrixStack.mulPose(erm.camera.rotation());
             matrixStack.scale(-0.014f, -0.014f, 0.014f);
 
             final float backgroundTextOpacity = 0f;

@@ -262,10 +262,6 @@ public final class VertexRecorder implements VertexConsumer
         {
             target.setUv2(data[base + O_UV2], data[base + O_UV2 + 1]);
         }
-        if ((mask & UV3) != 0)
-        {
-            target.setUv3(f(base + O_UV3), f(base + O_UV3 + 1));
-        }
     }
 
     @Override
@@ -325,7 +321,6 @@ public final class VertexRecorder implements VertexConsumer
         return this;
     }
 
-    @Override
     public VertexConsumer setUv3(final float u, final float v)
     {
         final int base = current(UV3);

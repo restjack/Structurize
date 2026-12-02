@@ -65,7 +65,7 @@ public class VertexRecorderTest
 
         final PoseStack poseStack = new PoseStack();
         poseStack.translate(10f, -20f, 30f);
-        poseStack.rotate(new Quaternionf().rotationY((float) Math.toRadians(90)));
+        poseStack.mulPose(new Quaternionf().rotationY((float) Math.toRadians(90)));
 
         final List<String> calls = new ArrayList<>();
         recorder.replay(logging(calls), poseStack.last());
@@ -121,13 +121,13 @@ public class VertexRecorderTest
 
         final PoseStack resting = new PoseStack();
         resting.translate(12.5f, -3f, 0.25f);
-        resting.rotate(new Quaternionf().rotationY(0f));
+        resting.mulPose(new Quaternionf().rotationY(0f));
         resting.scale(1f, 1f, 1f);
         poses.add(resting);
 
         final PoseStack turned = new PoseStack();
         turned.translate(5f, 6f, 7f);
-        turned.rotate(new Quaternionf().rotationY((float) Math.toRadians(33)));
+        turned.mulPose(new Quaternionf().rotationY((float) Math.toRadians(33)));
         poses.add(turned);
 
         final PoseStack scaled = new PoseStack();
@@ -178,7 +178,6 @@ public class VertexRecorderTest
                 case "uv" -> target.setUv(Float.parseFloat(parts[1]), Float.parseFloat(parts[2]));
                 case "uv1" -> target.setUv1(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
                 case "uv2" -> target.setUv2(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
-                case "uv3" -> target.setUv3(Float.parseFloat(parts[1]), Float.parseFloat(parts[2]));
                 case "width" -> target.setLineWidth(Float.parseFloat(parts[1]));
                 default -> throw new IllegalStateException(call);
             }
@@ -218,7 +217,6 @@ public class VertexRecorderTest
             @Override public VertexConsumer setUv(float u, float v) { delegate.setUv(u, v); return this; }
             @Override public VertexConsumer setUv1(int u, int v) { delegate.setUv1(u, v); return this; }
             @Override public VertexConsumer setUv2(int u, int v) { delegate.setUv2(u, v); return this; }
-            @Override public VertexConsumer setUv3(float u, float v) { delegate.setUv3(u, v); return this; }
             @Override public VertexConsumer setNormal(float x, float y, float z) { delegate.setNormal(x, y, z); return this; }
             @Override public VertexConsumer setLineWidth(float width) { delegate.setLineWidth(width); return this; }
         };
@@ -260,7 +258,7 @@ public class VertexRecorderTest
         @Override public VertexConsumer setUv(float u, float v) { return this; }
         @Override public VertexConsumer setUv1(int u, int v) { return this; }
         @Override public VertexConsumer setUv2(int u, int v) { return this; }
-        @Override public VertexConsumer setUv3(float u, float v) { return this; }
+        public VertexConsumer setUv3(float u, float v) { return this; }
         @Override public VertexConsumer setNormal(float x, float y, float z) { return this; }
         @Override public VertexConsumer setLineWidth(float width) { return this; }
     }
@@ -302,7 +300,7 @@ public class VertexRecorderTest
             @Override public VertexConsumer setUv(float u, float v) { calls.add("uv " + u + " " + v); return this; }
             @Override public VertexConsumer setUv1(int u, int v) { calls.add("uv1 " + u + " " + v); return this; }
             @Override public VertexConsumer setUv2(int u, int v) { calls.add("uv2 " + u + " " + v); return this; }
-            @Override public VertexConsumer setUv3(float u, float v) { calls.add("uv3 " + u + " " + v); return this; }
+            public VertexConsumer setUv3(float u, float v) { calls.add("uv3 " + u + " " + v); return this; }
             @Override public VertexConsumer setNormal(float x, float y, float z) { calls.add("normal " + x + " " + y + " " + z); return this; }
             @Override public VertexConsumer setLineWidth(float width) { calls.add("width " + width); return this; }
         };

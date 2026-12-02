@@ -1,5 +1,7 @@
 package com.ldtteam.structurize.util;
 
+import net.minecraft.SharedConstants;
+import net.minecraft.world.level.levelgen.blending.Blender;
 import com.ldtteam.structurize.api.util.RegistryLookups;
 import com.ldtteam.domumornamentum.entity.block.MateriallyTexturedBlockEntity;
 import com.ldtteam.structurize.api.util.ItemStackUtils;
@@ -42,10 +44,6 @@ import net.minecraft.world.level.chunk.*;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.*;
-import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
-import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
-import net.minecraft.world.level.levelgen.material.MaterialRuleContext;
-import net.minecraft.world.level.levelgen.material.rule.RuleEvaluator;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -206,7 +204,7 @@ public final class BlockUtils
      * @param  virtualBlocks if null use level instead for getting surrounding block states, fnc may should return null if virtual
      *                       block is not available
      * @return               the BlockState of the filler block.
-     * @see                  net.minecraft.world.level.levelgen.material.MaterialSystem#buildSurface for the vanilla evaluation
+     * @see                  net.minecraft.world.level.levelgen.SurfaceSystem#buildSurface for the vanilla evaluation
      */
     @Nullable
     public static BlockState getWorldgenBlock(final Level level, final BlockPos location, @Nullable final Function<BlockPos, BlockState> virtualBlocks)
@@ -218,7 +216,7 @@ public final class BlockUtils
             {
                 final NoiseGeneratorSettings generatorSettings = chunkGenerator.generatorSettings().value();
 
-                // VANILLA INLINE: look at MaterialSystem#buildSurface (26.3 material rules replaced surface rules)
+                // VANILLA INLINE: look at usage of generatorSettings.surfaceRule()
 
                 final ChunkAccess chunk = serverLevel.getChunk(location);
                 final RandomState randomState = serverLevel.getChunkSource().randomState();
@@ -265,33 +263,16 @@ public final class BlockUtils
 
                 stoneDepthBelow = locY - stoneDepthBelow + 1;
 
-                // A single-position volume, as vanilla's MaterialSystem#topMaterial uses; the rule only samples at this position.
-                final DensityVolume volume = new DensityVolume(1, 1, 1, locX, locY, locZ);
-                // Match NoiseChunk's empty-blender sampler context. Surface rules only need the
-                // samplers, so there is no need to construct an aquifer for this block.
-                final var beardifier = Beardifier.forStructuresInChunk(serverLevel.structureManager(), chunk.getPos());
-                final var buffers = randomState.acquireDensityBufferPool();
-                try
-                {
-                    final var fields = ContextMap.builder().set(Beardifier.CONTEXT_KEY, beardifier).build();
-                    final var samplers = randomState.samplersWithContext(SamplerContext.builder()
-                        .setUserFields(fields).useBufferArena(buffers).enableCaches().build());
-                    final MaterialRuleContext ctx = new MaterialRuleContext(randomState.surfaceSystem(),
-                        randomState,
-                        volume,
-                        samplers,
-                        serverLevel.getBiomeManager()::getBiome,
-                        new WorldGenerationContext(chunkGenerator, serverLevel),
-                        null);
-                    final RuleEvaluator rule = generatorSettings.materialRule().value().compile(ctx);
-                    ctx.updateXZ(locX, locZ, surfaceGradient(chunk, locX, locZ, 1, 0), surfaceGradient(chunk, locX, locZ, 0, 1));
-                    ctx.updateY(stoneDepthAbove, stoneDepthBelow, waterHeight, locY);
-                    return rule.tryApply(locX, locY, locZ);
-                }
-                finally
-                {
-                    randomState.releaseDensityBufferPool(buffers);
-                }
+                final SurfaceRules.Context ctx = new SurfaceRules.Context(randomState.surfaceSystem(),
+                    randomState,
+                    chunk,
+                    chunk.getOrCreateNoiseChunk(c -> createNoiseChunk(serverLevel, chunkGenerator, c)),
+                    serverLevel.getBiomeManager()::getBiome,
+                    serverLevel.registryAccess().lookupOrThrow(Registries.BIOME),
+                    new WorldGenerationContext(chunkGenerator, serverLevel));
+                ctx.updateXZ(locX, locZ);
+                ctx.updateY(stoneDepthAbove, stoneDepthBelow, waterHeight, locX, locY, locZ);
+                return generatorSettings.surfaceRule().apply(ctx).tryApply(locX, locY, locZ);
             }
             else if (generator instanceof FlatLevelSource chunkGenerator)
             {
@@ -307,16 +288,34 @@ public final class BlockUtils
         return null;
     }
 
-    /**
-     * Surface height gradient across the given column along one axis (VANILLA INLINE: MaterialSystem#getSurfaceGradientX/Z,
-     * using the live WORLD_SURFACE heightmap since worldgen heightmaps are gone from full chunks).
-     */
-    private static int surfaceGradient(final ChunkAccess chunk, final int blockX, final int blockZ, final int dx, final int dz)
+    private static NoiseChunk createNoiseChunk(
+        final ServerLevel serverLevel,
+        final NoiseBasedChunkGenerator chunkGenerator,
+        final ChunkAccess chunk)
     {
-        final int x = SectionPos.sectionRelative(blockX);
-        final int z = SectionPos.sectionRelative(blockZ);
-        return chunk.getHeight(Heightmap.Types.WORLD_SURFACE, Math.min(x + dx, 15), Math.min(z + dz, 15))
-            - chunk.getHeight(Heightmap.Types.WORLD_SURFACE, Math.max(x - dx, 0), Math.max(z - dz, 0));
+        final NoiseGeneratorSettings settings = chunkGenerator.generatorSettings().value();
+        return NoiseChunk.forChunk(
+            chunk,
+            serverLevel.getChunkSource().randomState(),
+            Beardifier.forStructuresInChunk(serverLevel.structureManager(), chunk.getPos()),
+            settings,
+            createGlobalFluidPicker(settings),
+            Blender.empty());
+    }
+
+    private static Aquifer.FluidPicker createGlobalFluidPicker(final NoiseGeneratorSettings settings)
+    {
+        final Aquifer.FluidStatus lavaStatus = new Aquifer.FluidStatus(-54, Blocks.LAVA.defaultBlockState());
+        final int seaLevel = settings.seaLevel();
+        final Aquifer.FluidStatus seaStatus = new Aquifer.FluidStatus(seaLevel, settings.defaultFluid());
+        final Aquifer.FluidStatus emptyStatus = new Aquifer.FluidStatus(DimensionType.MIN_Y * 2, Blocks.AIR.defaultBlockState());
+        return (x, y, z) -> {
+            if (SharedConstants.DEBUG_DISABLE_FLUID_GENERATION)
+            {
+                return emptyStatus;
+            }
+            return y < Math.min(-54, seaLevel) ? lavaStatus : seaStatus;
+        };
     }
 
     /**
@@ -348,7 +347,7 @@ public final class BlockUtils
             return Items.WHEAT_SEEDS;
         }
         // oh no... 
-        else if (block instanceof FarmlandBlock || block instanceof PathBlock)
+        else if (block instanceof FarmlandBlock || block instanceof DirtPathBlock)
         {
             return getItemFromBlock(Blocks.DIRT);
         }
@@ -795,7 +794,7 @@ public final class BlockUtils
 
     public static boolean canBlockSurviveWithoutSupport(final Block block)
     {
-        if (block instanceof FarmlandBlock || block instanceof PathBlock)
+        if (block instanceof FarmlandBlock || block instanceof DirtPathBlock)
         {
             return true;
         }

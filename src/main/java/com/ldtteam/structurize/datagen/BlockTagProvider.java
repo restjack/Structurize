@@ -9,7 +9,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.TagAppender;
-import net.minecraft.data.tags.TagsProvider;
+import net.minecraft.data.tags.KeyTagProvider;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
@@ -23,7 +23,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Datagen provider for Block Tags
  */
-public class BlockTagProvider extends TagsProvider<Block>
+public class BlockTagProvider extends KeyTagProvider<Block>
 {
     public BlockTagProvider(final PackOutput output,
         final ResourceKey<? extends Registry<Block>> key,
@@ -35,7 +35,7 @@ public class BlockTagProvider extends TagsProvider<Block>
     @Override
     protected void addTags(HolderLookup.@NotNull Provider provider)
     {
-        final TagAppender<Block> weakSolidTag = this.tag(ModTags.WEAK_SOLID_BLOCKS);
+        final TagAppender<ResourceKey<Block>, Block> weakSolidTag = this.tag(ModTags.WEAK_SOLID_BLOCKS);
         weakSolidTag.addTag(BlockTags.LEAVES);
 
         provider.lookupOrThrow(Registries.BLOCK)

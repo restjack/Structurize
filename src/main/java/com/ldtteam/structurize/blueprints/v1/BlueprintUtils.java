@@ -7,7 +7,6 @@ import com.ldtteam.structurize.util.BlockEntityInfo;
 import com.ldtteam.structurize.util.BlockInfo;
 import com.ldtteam.structurize.util.EntityNbtHelper;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -138,7 +137,7 @@ public final class BlueprintUtils
             final Entity entity = EntityType.loadEntityRecursive(
                 compound,
                 entityLevel,
-                new EntitySpawnRequest(EntitySpawnReason.LOAD, false),
+                EntitySpawnReason.LOAD,
                 loaded -> loaded);
 
             if (entity != null)

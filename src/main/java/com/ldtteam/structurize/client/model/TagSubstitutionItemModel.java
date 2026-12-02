@@ -23,7 +23,6 @@ import net.minecraft.client.resources.model.ModelBaker;
 import net.minecraft.client.resources.model.ResolvableModel;
 import net.minecraft.client.resources.model.ResolvedModel;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.geometry.ItemQuads;
 import net.minecraft.client.resources.model.geometry.QuadCollection;
 import net.minecraft.client.resources.model.sprite.TextureSlots;
 import net.minecraft.core.BlockPos;
@@ -46,7 +45,7 @@ public final class TagSubstitutionItemModel implements ItemModel
     /** 1.21: scale 0.995 and move 0.0025 so the absorbed block sits just inside the anchor frame. */
     private static final Matrix4fc INSET = new Matrix4f().translate(0.0025F, 0.0025F, 0.0025F).scale(0.995F);
 
-    private final ItemQuads anchorQuads;
+    private final List<BakedQuad> anchorQuads;
     private final Supplier<Vector3fc[]> extents;
     private final ModelRenderProperties properties;
     private final Matrix4fc transformation;
@@ -55,7 +54,7 @@ public final class TagSubstitutionItemModel implements ItemModel
 
     private TagSubstitutionItemModel(final QuadCollection quads, final ModelRenderProperties properties, final Matrix4fc transformation)
     {
-        this.anchorQuads = ItemQuads.split(quads.getAll());
+        this.anchorQuads = quads.getAll();
         this.extents = Suppliers.memoize(() -> CuboidItemModelWrapper.computeExtents(quads.getAll()));
         this.properties = properties;
         this.transformation = transformation;
@@ -77,7 +76,7 @@ public final class TagSubstitutionItemModel implements ItemModel
         anchor.setExtents(this.extents);
         anchor.setLocalTransform(this.transformation);
         this.properties.applyToLayer(anchor, displayContext);
-        anchor.setQuads(this.anchorQuads);
+        anchor.prepareQuadList().addAll(this.anchorQuads);
         if (this.animated)
         {
             output.setAnimated();
@@ -118,7 +117,7 @@ public final class TagSubstitutionItemModel implements ItemModel
         captured.setExtents(this.extents);
         captured.setLocalTransform(this.insetTransformation);
         this.properties.applyToLayer(captured, displayContext);
-        captured.setQuads(ItemQuads.split(quads));
+        captured.prepareQuadList().addAll(quads);
         for (final BakedQuad quad : quads)
         {
             if (quad.materialInfo().sprite().contents().isAnimated())

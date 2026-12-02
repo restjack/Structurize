@@ -39,6 +39,8 @@ tasks.withType(JavaCompile).configureEach {
 // that Vineflower collapses between consecutive declarations.
 tasks.matching { it.name == 'neoFormPatch' }.configureEach {
     doFirst {
+        // Port 26.1.2: NeoForge's 26.1.2 patches still expect the @OnlyIn lines, so this fix is 26.3-only.
+        if (!project.property('minecraft.version').toString().startsWith('26.3')) return
         def decompileJar = project.file("build/neoForm/neoFormJoined26.3-1/steps/decompile/outputs.jar")
         if (!decompileJar.exists()) return
 

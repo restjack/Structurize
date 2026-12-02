@@ -61,8 +61,8 @@ public class ClientEventSubscriber
     public static void hideVanillaStatusOverlays(final RenderGuiLayerEvent.Pre event)
     {
         final Identifier layer = event.getName();
-        if ((layer.equals(VanillaGuiLayers.PLAYER_HEALTH) || layer.equals(VanillaGuiLayers.FOOD_LEVEL)) && Minecraft.getInstance().gui.screen() instanceof BOScreen &&
-              ((BOScreen) Minecraft.getInstance().gui.screen()).getWindow() instanceof WindowExtendedBuildTool)
+        if ((layer.equals(VanillaGuiLayers.PLAYER_HEALTH) || layer.equals(VanillaGuiLayers.FOOD_LEVEL)) && Minecraft.getInstance().screen instanceof BOScreen &&
+              ((BOScreen) Minecraft.getInstance().screen).getWindow() instanceof WindowExtendedBuildTool)
         {
              event.setCanceled(true);
         }
@@ -84,7 +84,7 @@ public class ClientEventSubscriber
             return;
         }
 
-        try (final Gizmos.TemporaryCollection ignored = mc.levelRenderer.collectPerFrameRenderThreadGizmos())
+        try (final Gizmos.TemporaryCollection ignored = mc.levelRenderer.collectPerFrameGizmos())
         {
             for (final BlueprintPreviewData previewData : RenderingCache.getBlueprintsToRender())
             {
@@ -118,10 +118,10 @@ public class ClientEventSubscriber
             return;
         }
 
-        try (final Gizmos.TemporaryCollection ignored = mc.levelRenderer.collectPerFrameRenderThreadGizmos())
+        try (final Gizmos.TemporaryCollection ignored = mc.levelRenderer.collectPerFrameGizmos())
         {
             WorldEventRenderContext.INSTANCE.renderWorldLastEvent(event);
-            renderTagTool(mc, event.getPoseStack(), WorldRenderMacros.getBufferSource(), mc.gameRenderer.mainCamera().position());
+            renderTagTool(mc, event.getPoseStack(), WorldRenderMacros.getBufferSource(), mc.gameRenderer.getMainCamera().position());
             WorldRenderMacros.getBufferSource().endBatch(event.getSubmitNodeCollector());
         }
     }
@@ -206,7 +206,7 @@ public class ClientEventSubscriber
         RenderTaskManager.onClientTick();
 
         final Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.gui.screen() != null || mc.level == null) return;
+        if (mc.player == null || mc.screen != null || mc.level == null) return;
 
         if (mc.options.keyPickItem.consumeClick())
         {
@@ -257,7 +257,7 @@ public class ClientEventSubscriber
     public static void onMouseWheel(final InputEvent.MouseScrollingEvent event)
     {
         final Minecraft mc = Minecraft.getInstance();
-        if (event.isCanceled() || mc.player == null || mc.gui.screen() != null || mc.level == null) return;
+        if (event.isCanceled() || mc.player == null || mc.screen != null || mc.level == null) return;
         if (!mc.player.isShiftKeyDown()) return;
 
         final ItemStack current = mc.player.getInventory().getSelectedItem();

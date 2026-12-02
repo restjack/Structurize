@@ -7,17 +7,17 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Registry;
 import net.minecraft.data.PackOutput;
-import net.minecraft.data.tags.TagsProvider;
+import net.minecraft.data.tags.KeyTagProvider;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import java.util.concurrent.CompletableFuture;
 
 /**
  * Datagen provider for Entity Tags
  */
-public class EntityTagProvider extends TagsProvider<EntityType<?>>
+public class EntityTagProvider extends KeyTagProvider<EntityType<?>>
 {
     public EntityTagProvider(final PackOutput output,
         final ResourceKey<? extends Registry<EntityType<?>>> key,

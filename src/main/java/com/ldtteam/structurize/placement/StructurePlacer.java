@@ -15,7 +15,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -333,7 +332,7 @@ public class StructurePlacer
                     final Entity entity = EntityType.loadEntityRecursive(
                         compound,
                         world,
-                        new EntitySpawnRequest(EntitySpawnReason.STRUCTURE, false),
+                        EntitySpawnReason.STRUCTURE,
                         loaded -> loaded);
 
                     if (entity != null)
