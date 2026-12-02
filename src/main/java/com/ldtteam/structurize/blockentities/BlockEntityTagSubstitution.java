@@ -273,7 +273,7 @@ public class BlockEntityTagSubstitution extends BlockEntity implements IBlueprin
             {
                 replacement = tag.getCompoundOrEmpty(TAG_REPLACEMENT);
             }
-            this.blockstate = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, modernStateKeys(replacement.getCompoundOrEmpty("b")));
+            this.blockstate = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, legacyStateKeys(replacement.getCompoundOrEmpty("b")));
             this.blockentitytag = replacement.getCompoundOrEmpty("e");
             this.itemstack = replacement.contains("i")
                 ? ItemStackUtils.getItemStackFromNbt(replacement.getCompoundOrEmpty("i"))
@@ -281,19 +281,19 @@ public class BlockEntityTagSubstitution extends BlockEntity implements IBlueprin
         }
 
         /**
-         * Data written before 26.x stores block states as {Name,Properties}; 26.x NbtUtils reads {id,properties}. Blueprints are
-         * data-fixed on load (BlueprintUtil), this covers replacement data reaching us any other way (items, saved block entities).
+         * MC 26.1.2 NbtUtils reads block states as {Name,Properties}; MC 26.3 writes {id,properties}. This covers replacement
+         * data saved by a 26.3 build (items, saved block entities) reaching us.
          */
-        private static CompoundTag modernStateKeys(final CompoundTag state)
+        private static CompoundTag legacyStateKeys(final CompoundTag state)
         {
-            if (state.contains("id") || !state.contains("Name"))
+            if (state.contains("Name") || !state.contains("id"))
             {
                 return state;
             }
-            final CompoundTag modern = new CompoundTag();
-            modern.putString("id", state.getStringOr("Name", ""));
-            state.getCompound("Properties").ifPresent(properties -> modern.put("properties", properties));
-            return modern;
+            final CompoundTag legacy = new CompoundTag();
+            legacy.putString("Name", state.getStringOr("id", ""));
+            state.getCompound("properties").ifPresent(properties -> legacy.put("Properties", properties));
+            return legacy;
         }
 
         /**
