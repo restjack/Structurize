@@ -273,27 +273,11 @@ public class BlockEntityTagSubstitution extends BlockEntity implements IBlueprin
             {
                 replacement = tag.getCompoundOrEmpty(TAG_REPLACEMENT);
             }
-            this.blockstate = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, legacyStateKeys(replacement.getCompoundOrEmpty("b")));
+            this.blockstate = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, replacement.getCompoundOrEmpty("b"));
             this.blockentitytag = replacement.getCompoundOrEmpty("e");
             this.itemstack = replacement.contains("i")
                 ? ItemStackUtils.getItemStackFromNbt(replacement.getCompoundOrEmpty("i"))
                 : ItemStack.EMPTY;
-        }
-
-        /**
-         * MC 26.1.2 NbtUtils reads block states as {Name,Properties}; MC 26.3 writes {id,properties}. This covers replacement
-         * data saved by a 26.3 build (items, saved block entities) reaching us.
-         */
-        private static CompoundTag legacyStateKeys(final CompoundTag state)
-        {
-            if (state.contains("Name") || !state.contains("id"))
-            {
-                return state;
-            }
-            final CompoundTag legacy = new CompoundTag();
-            legacy.putString("Name", state.getStringOr("id", ""));
-            state.getCompound("properties").ifPresent(properties -> legacy.put("Properties", properties));
-            return legacy;
         }
 
         /**
