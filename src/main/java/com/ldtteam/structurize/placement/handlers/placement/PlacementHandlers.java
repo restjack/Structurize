@@ -622,7 +622,10 @@ public final class PlacementHandlers
             final IPlacementContext placementContext)
         {
             final List<ItemStack> itemList = new ArrayList<>();
-            itemList.add(BlockUtils.getItemStackFromBlockState(blockState));
+            if (blockState.getValue(DoublePlantBlock.HALF).equals(DoubleBlockHalf.LOWER))
+            {
+                itemList.add(BlockUtils.getItemStackFromBlockState(blockState));
+            }
             return itemList;
         }
 
