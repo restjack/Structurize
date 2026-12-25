@@ -3,6 +3,7 @@ package com.ldtteam.structurize.storage;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.ldtteam.structurize.Network;
+import com.ldtteam.structurize.Structurize;
 import com.ldtteam.structurize.api.util.Log;
 import com.ldtteam.structurize.api.util.Utils;
 import com.ldtteam.structurize.api.util.constant.Constants;
@@ -19,18 +20,30 @@ import com.ldtteam.structurize.placement.structure.IStructureHandler;
 import com.ldtteam.structurize.util.IOPool;
 import com.ldtteam.structurize.util.PlacementSettings;
 import com.ldtteam.structurize.util.RotationMirror;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforgespi.language.IModInfo;
+import org.apache.commons.io.FilenameUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.*;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import static com.ldtteam.structurize.api.util.constant.Constants.*;
 
@@ -40,6 +53,33 @@ import static com.ldtteam.structurize.api.util.constant.Constants.*;
 public class BlueprintPlacementHandling
 {
     /**
+     * The most blueprints the server waits for from one player; a new request replaces the oldest.
+     */
+    private static final int MAX_PENDING_UPLOADS = 16;
+
+    /**
+     * The most memory the unpacked data of a player's blueprint may take, far above what a scan at the highest block limit needs.
+     */
+    private static final long MAX_UNPACKED_UPLOAD = 256L * 1024 * 1024;
+
+    /**
+     * The blueprints the server asked each player for. Only used on the server thread.
+     */
+    private static final Map<UUID, Set<PendingUpload>> pendingUploads = new HashMap<>();
+
+    /**
+     * A placement the server needs the player's blueprint for; the client answers with the same data.
+     */
+    private record PendingUpload(BuildToolPlacementMessage.HandlerType type, String handlerId, String structurePackId, String blueprintPath, BlockPos pos, Rotation rotation, Mirror mirror)
+    {
+        private PendingUpload
+        {
+            // The received answer has a normalized path.
+            blueprintPath = FilenameUtils.normalize(blueprintPath);
+        }
+    }
+
+    /**
      * Handle placement with the help of a placement message.
      * @param message the placement message.
      */
@@ -47,6 +87,17 @@ public class BlueprintPlacementHandling
     {
         if (!StructurePacks.hasPack(message.structurePackId))
         {
+            if (!Structurize.getConfig().getServer().allowPlayerSchematics.get())
+            {
+                return;
+            }
+
+            final Set<PendingUpload> pending = pendingUploads.computeIfAbsent(message.player.getUUID(), uuid -> new LinkedHashSet<>());
+            pending.add(new PendingUpload(message.type, message.handlerId, message.structurePackId, message.blueprintPath, message.pos, message.rotation, message.mirror));
+            if (pending.size() > MAX_PENDING_UPLOADS)
+            {
+                pending.remove(pending.iterator().next());
+            }
             Network.getNetwork().sendToPlayer(new ClientBlueprintRequestMessage(message), message.player);
         }
         else
@@ -121,20 +172,86 @@ public class BlueprintPlacementHandling
     }
 
     /**
+     * Forget the blueprints the server asked a player for.
+     * @param player the player who left.
+     */
+    public static void onPlayerLogout(final UUID player)
+    {
+        pendingUploads.remove(player);
+    }
+
+    /**
+     * Get the file a player's blueprint is stored in.
+     * @param playerFolder the folder of the player's packs.
+     * @param structurePackId the pack id the client sent, which has to be a plain folder name.
+     * @param blueprintPath the path the client sent, which has to be a relative path to a blueprint file.
+     * @return the file inside the pack's folder, or null if the pack id or path is not valid.
+     */
+    @Nullable
+    static Path getUploadPath(final Path playerFolder, final String structurePackId, @Nullable final String blueprintPath)
+    {
+        if (structurePackId.isBlank() || structurePackId.equals(".") || structurePackId.contains("..") || structurePackId.contains("/") || structurePackId.contains("\\")
+              || blueprintPath == null || !blueprintPath.endsWith(".blueprint"))
+        {
+            return null;
+        }
+
+        try
+        {
+            final Path packFolder = playerFolder.resolve(structurePackId);
+            final Path path = packFolder.resolve(blueprintPath);
+            // Not returned normalized: the pack finds its files by the start of their path.
+            return packFolder.normalize().startsWith(playerFolder.normalize()) && path.normalize().startsWith(packFolder.normalize()) ? path : null;
+        }
+        catch (final InvalidPathException e)
+        {
+            return null;
+        }
+    }
+
+    /**
      * Handle placement and store the received client blueprint.
      * @param blueprintSyncMessage the message with all the data.
      */
     public static void handlePlacement(final BlueprintSyncMessage blueprintSyncMessage, final ServerPlayer player)
     {
+        final Set<PendingUpload> pending = pendingUploads.get(player.getUUID());
+        if (pending == null || !pending.remove(new PendingUpload(blueprintSyncMessage.type,
+          blueprintSyncMessage.handlerId,
+          blueprintSyncMessage.structurePackId,
+          blueprintSyncMessage.blueprintPath,
+          blueprintSyncMessage.pos,
+          blueprintSyncMessage.rotation,
+          blueprintSyncMessage.mirror)))
+        {
+            Log.getLogger().warn("Ignored a blueprint the server did not ask for from {}", player.getUUID());
+            return;
+        }
+
+        final Path playerFolder = new File(".").toPath()
+          .resolve(BLUEPRINT_FOLDER)
+          .resolve(CLIENT_FOLDER)
+          .resolve(player.getUUID().toString());
+        final Path blueprintPath = getUploadPath(playerFolder, blueprintSyncMessage.structurePackId, blueprintSyncMessage.blueprintPath);
+        if (blueprintPath == null)
+        {
+            Log.getLogger().warn("Ignored a blueprint with an invalid pack name or path from {}", player.getUUID());
+            return;
+        }
+
         ServerFutureProcessor.queueBlueprint(new ServerFutureProcessor.BlueprintProcessingData(IOPool.submit(() ->
         {
-            final Path blueprintParentPath = new File(".").toPath()
-              .resolve(BLUEPRINT_FOLDER)
-              .resolve(CLIENT_FOLDER)
-              .resolve(player.getUUID().toString())
-              .resolve(blueprintSyncMessage.structurePackId);
+            try
+            {
+                NbtIo.readCompressed(new ByteArrayInputStream(blueprintSyncMessage.blueprintData), NbtAccounter.create(MAX_UNPACKED_UPLOAD));
+            }
+            catch (final IOException | RuntimeException e)
+            {
+                Log.getLogger().warn("Ignored blueprint data that can't be read from {}", player.getUUID(), e);
+                return null;
+            }
 
-            final Path blueprintPath = blueprintParentPath.resolve(blueprintSyncMessage.blueprintPath);
+            final Path blueprintParentPath = playerFolder.resolve(blueprintSyncMessage.structurePackId);
             final String packId = player.getUUID() + blueprintSyncMessage.structurePackId;
             blueprintSyncMessage.structurePackId = packId;
 

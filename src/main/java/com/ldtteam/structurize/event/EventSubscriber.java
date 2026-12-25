@@ -4,6 +4,7 @@ import com.ldtteam.structurize.Network;
 import com.ldtteam.structurize.commands.EntryPoint;
 import com.ldtteam.structurize.management.Manager;
 import com.ldtteam.structurize.network.messages.ServerUUIDMessage;
+import com.ldtteam.structurize.storage.BlueprintPlacementHandling;
 import com.ldtteam.structurize.util.BlockUtils;
 import com.ldtteam.structurize.util.IOPool;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -57,6 +58,17 @@ public class EventSubscriber
         {
             Network.getNetwork().sendToPlayer(new ServerUUIDMessage(), serverPlayer);
         }
+    }
+
+    /**
+     * Called when a player logs out: forget what is still kept for messages of this player.
+     *
+     * @param event the logout event
+     */
+    @SubscribeEvent
+    public static void onPlayerLogout(final PlayerEvent.PlayerLoggedOutEvent event)
+    {
+        BlueprintPlacementHandling.onPlayerLogout(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
