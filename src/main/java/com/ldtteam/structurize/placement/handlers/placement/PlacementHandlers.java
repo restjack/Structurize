@@ -1031,10 +1031,8 @@ public final class PlacementHandlers
             final IPlacementContext placementContext)
         {
             final List<ItemStack> itemList = new ArrayList<>(getItemsFromTileEntity(tileEntityData, blockState));
-            if (world.getBlockState(pos).equals(blockState))
-            {
-                itemList.add(BlockUtils.getItemStackFromBlockState(blockState));
-            }
+            // Also for a banner that stands there already: its removal gives that one back.
+            itemList.add(BlockUtils.getItemStackFromBlockState(blockState));
             itemList.removeIf(ItemStackUtils::isEmpty);
             return itemList;
         }
