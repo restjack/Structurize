@@ -2,18 +2,37 @@ package com.ldtteam.structurize.network.messages;
 
 import com.ldtteam.structurize.api.util.Log;
 import com.ldtteam.structurize.blockentities.interfaces.IBlueprintDataProviderBE;
+import com.ldtteam.structurize.items.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.fml.LogicalSide;
 import com.ldtteam.structurize.network.NetworkContext;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Messages for adding or removing a tag
  */
 public class AddRemoveTagMessage implements IMessage
 {
+    /**
+     * The longest tag that can be added (the tag tool's window takes 30 characters).
+     */
+    private static final int MAX_TAG_LENGTH = 64;
+
+    /**
+     * The most tags one block entity takes.
+     */
+    private static final int MAX_TAGS = 1024;
+
+    /**
+     * How far from the block entity the player may be: the tag tool works anywhere in a building.
+     */
+    private static final int MAX_DISTANCE = 128;
+
     /**
      * Whether we add or remove a tag
      */
@@ -77,13 +96,27 @@ public class AddRemoveTagMessage implements IMessage
             return;
         }
 
-        final BlockEntity te = ctxIn.getSender().level().getBlockEntity(anchorPos);
+        final ServerPlayer player = ctxIn.getSender();
+        if (!player.isCreative() && !player.getMainHandItem().is(ModItems.tagTool.get()) && !player.getOffhandItem().is(ModItems.tagTool.get()))
+        {
+            return;
+        }
+
+        if (!anchorPos.closerToCenterThan(player.position(), MAX_DISTANCE) || !player.level().isLoaded(anchorPos))
+        {
+            return;
+        }
+
+        final BlockEntity te = player.level().getBlockEntity(anchorPos);
         if (te instanceof IBlueprintDataProviderBE)
         {
             final IBlueprintDataProviderBE dataTE = (IBlueprintDataProviderBE) te;
             if (add)
             {
-                dataTE.addTag(tagPos, tag);
+                if (tag.length() <= MAX_TAG_LENGTH && dataTE.getPositionedTags().values().stream().mapToInt(List::size).sum() < MAX_TAGS)
+                {
+                    dataTE.addTag(tagPos, tag);
+                }
             }
             else
             {
