@@ -159,6 +159,7 @@ public class BlueprintUtil
             entityTag.put("TileX", IntTag.valueOf(entityPos.getX() - pos.getX()));
             entityTag.put("TileY", IntTag.valueOf(entityPos.getY() - pos.getY()));
             entityTag.put("TileZ", IntTag.valueOf(entityPos.getZ() - pos.getZ()));
+            makeAttachedPosRelative(entityTag);
             entitiesTag.add(entityTag);
         }
 
@@ -204,6 +205,22 @@ public class BlueprintUtil
         }
 
         return schem;
+    }
+
+    /**
+     * Item frames and paintings save the block they hang in as "block_pos", in world coordinates. When it is not close to their position they log
+     * an error and take the block at their middle instead, which is the wrong one for a painting with an even width or height. A scan holds the
+     * right block relative to the blueprint as TileX, TileY and TileZ, so take it from there.
+     *
+     * @param entityTag the entity's data in a blueprint.
+     */
+    private static void makeAttachedPosRelative(final CompoundTag entityTag)
+    {
+        if (entityTag.contains("block_pos") && entityTag.contains("TileX") && entityTag.contains("TileY") && entityTag.contains("TileZ"))
+        {
+            entityTag.putIntArray("block_pos",
+              new int[] {entityTag.getIntOr("TileX", 0), entityTag.getIntOr("TileY", 0), entityTag.getIntOr("TileZ", 0)});
+        }
     }
 
     /**
@@ -492,6 +509,8 @@ public class BlueprintUtil
                 final String id = nbt.getStringOr("id", "");
 
                 entities[i] = id.startsWith("minecraft:") ? DataFixerUtils.runDataFixer(nbt, References.ENTITY, oldDataVersion) : nbt;
+                // Blueprints scanned before the position was made relative.
+                makeAttachedPosRelative(entities[i]);
             }
             catch (Exception e)
             {
