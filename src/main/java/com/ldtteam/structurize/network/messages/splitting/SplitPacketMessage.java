@@ -1,14 +1,9 @@
 package com.ldtteam.structurize.network.messages.splitting;
 
-import com.google.common.collect.Maps;
 import com.ldtteam.structurize.Network;
-import com.ldtteam.structurize.api.util.Log;
-import com.ldtteam.structurize.network.NetworkChannel;
 import com.ldtteam.structurize.network.messages.IMessage;
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.LogicalSide;
 import com.ldtteam.structurize.network.NetworkContext;
 import org.jetbrains.annotations.Nullable;
@@ -16,7 +11,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutionException;
 
 /**
  * Represents a class that wrappers other messages in byte form and is used to split the wrapped messages data into several chunks.
@@ -111,47 +105,14 @@ public class SplitPacketMessage implements IMessage
     @Override
     public void onExecute(final NetworkContext ctxIn, final boolean isLogicalServer)
     {
-        try
+        final ServerPlayer sender = ctxIn.getSender();
+        final byte[] packetData = Network.getNetwork()
+            .getMessageCache()
+            .add(isLogicalServer && sender != null ? sender.getUUID() : null, this.communicationId, this.packetIndex, this.terminator, this.payload);
+        // Split messages are never nested.
+        if (packetData != null && this.innerMessageId != 0)
         {
-            //Sync on the message cache since this is still on the Netty thread.
-            synchronized (Network.getNetwork().getMessageCache())
-            {
-                Network.getNetwork().getMessageCache().get(this.communicationId, Maps::newConcurrentMap).put(this.packetIndex, this.payload);
-            }
-
-            if (!this.terminator)
-            {
-                //We are not the last message stop executing.
-                return;
-            }
-
-            //No need to sync again, since we are now the last packet to arrive.
-            //All data gets sorted and appended.
-            final byte[] packetData = assemble(Network.getNetwork().getMessageCache().get(this.communicationId, Maps::newConcurrentMap));
-            Network.getNetwork().getMessageCache().invalidate(this.communicationId);
-
-            //Grab the entry from the inner message id.
-            final NetworkChannel.NetworkingMessageEntry<?> messageEntry = Network.getNetwork().getMessagesTypes().get(this.innerMessageId);
-
-            //Create a new buffer that reads from the packet data and then deserialize the inner message.
-            final ByteBuf buffer = Unpooled.wrappedBuffer(packetData);
-            //Create a message.
-            final IMessage message = messageEntry.getCreator().apply(new RegistryFriendlyByteBuf(buffer, ctxIn.payload().player().registryAccess()));
-            buffer.release();
-
-            //Execute the message.
-            final LogicalSide packetOrigin = ctxIn.isClientOrigin() ? LogicalSide.CLIENT : LogicalSide.SERVER;
-            if (message.getExecutionSide() != null && packetOrigin.equals(message.getExecutionSide()))
-            {
-                Log.getLogger().warn("Receving {} at wrong side!", message.getClass().getName());
-                return;
-            }
-            // boolean param MUST equals true if packet arrived at logical server
-            ctxIn.enqueueWork(() -> message.onExecute(ctxIn, packetOrigin == LogicalSide.SERVER));
-        }
-        catch (ExecutionException e)
-        {
-            Log.getLogger().error("Failed to handle split packet.", e);
+            Network.getNetwork().handleMessage(this.innerMessageId, packetData, ctxIn.payload());
         }
     }
 }

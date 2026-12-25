@@ -1,11 +1,10 @@
 package com.ldtteam.structurize.network;
 
-import com.google.common.cache.Cache;
-import com.google.common.cache.CacheBuilder;
 import com.google.common.collect.Maps;
 import com.ldtteam.structurize.api.util.Log;
 import com.ldtteam.structurize.api.util.RegistryLookups;
 import com.ldtteam.structurize.network.messages.*;
+import com.ldtteam.structurize.network.messages.splitting.SplitMessageCache;
 import com.ldtteam.structurize.network.messages.splitting.SplitPacketMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -25,10 +24,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.handling.IPayloadHandler;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -42,10 +41,7 @@ public class NetworkChannel
     private final String channelName;
     private final Map<Integer, NetworkingMessageEntry<?>> messagesTypes = Maps.newHashMap();
     private final Map<Class<? extends IMessage>, Integer> messageTypeToIdMap = Maps.newHashMap();
-    private final Cache<Integer, Map<Integer, byte[]>> messageCache = CacheBuilder.newBuilder()
-        .expireAfterAccess(1, TimeUnit.MINUTES)
-        .concurrencyLevel(8)
-        .build();
+    private final SplitMessageCache messageCache = new SplitMessageCache();
     private final AtomicInteger messageCounter = new AtomicInteger();
 
     public NetworkChannel(final String channelName)
@@ -55,41 +51,41 @@ public class NetworkChannel
 
     public void registerCommonMessages(final PayloadRegistrar registrar)
     {
-        messagesTypes.put(0, new NetworkingMessageEntry<>(SplitPacketMessage::new, SplitPacketMessage.class));
+        messagesTypes.put(0, new NetworkingMessageEntry<>(SplitPacketMessage::new, SplitPacketMessage.class, null));
 
         int idx = 0;
-        registerMessage(++idx, RemoveBlockMessage.class, RemoveBlockMessage::new);
-        registerMessage(++idx, RemoveEntityMessage.class, RemoveEntityMessage::new);
-        registerMessage(++idx, SaveScanMessage.class, SaveScanMessage::new);
-        registerMessage(++idx, ReplaceBlockMessage.class, ReplaceBlockMessage::new);
-        registerMessage(++idx, FillTopPlaceholderMessage.class, FillTopPlaceholderMessage::new);
-        registerMessage(++idx, ScanOnServerMessage.class, ScanOnServerMessage::new);
-        registerMessage(++idx, ServerUUIDMessage.class, ServerUUIDMessage::new);
-        registerMessage(++idx, UndoRedoMessage.class, UndoRedoMessage::new);
-        registerMessage(++idx, UpdateScanToolMessage.class, UpdateScanToolMessage::new);
-        registerMessage(++idx, UpdateClientRender.class, UpdateClientRender::new);
-        registerMessage(++idx, BuildToolPlacementMessage.class, BuildToolPlacementMessage::new);
-        registerMessage(++idx, ShowScanMessage.class, ShowScanMessage::new);
+        registerMessage(++idx, RemoveBlockMessage.class, RemoveBlockMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, RemoveEntityMessage.class, RemoveEntityMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, SaveScanMessage.class, SaveScanMessage::new, LogicalSide.CLIENT);
+        registerMessage(++idx, ReplaceBlockMessage.class, ReplaceBlockMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, FillTopPlaceholderMessage.class, FillTopPlaceholderMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, ScanOnServerMessage.class, ScanOnServerMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, ServerUUIDMessage.class, ServerUUIDMessage::new, LogicalSide.CLIENT);
+        registerMessage(++idx, UndoRedoMessage.class, UndoRedoMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, UpdateScanToolMessage.class, UpdateScanToolMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, UpdateClientRender.class, UpdateClientRender::new, LogicalSide.CLIENT);
+        registerMessage(++idx, BuildToolPlacementMessage.class, BuildToolPlacementMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, ShowScanMessage.class, ShowScanMessage::new, LogicalSide.CLIENT);
 
-        registerMessage(++idx, AddRemoveTagMessage.class, AddRemoveTagMessage::new);
-        registerMessage(++idx, SetTagInTool.class, SetTagInTool::new);
-        registerMessage(++idx, OperationHistoryMessage.class, OperationHistoryMessage::new);
+        registerMessage(++idx, AddRemoveTagMessage.class, AddRemoveTagMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, SetTagInTool.class, SetTagInTool::new, LogicalSide.SERVER);
+        registerMessage(++idx, OperationHistoryMessage.class, OperationHistoryMessage::new, null);
 
-        registerMessage(++idx, NotifyServerAboutStructurePacksMessage.class, NotifyServerAboutStructurePacksMessage::new);
+        registerMessage(++idx, NotifyServerAboutStructurePacksMessage.class, NotifyServerAboutStructurePacksMessage::new, LogicalSide.SERVER);
         // Preserve the historical second index for this class; dispatch uses the exact registered id.
-        registerMessage(++idx, BuildToolPlacementMessage.class, BuildToolPlacementMessage::new);
-        registerMessage(++idx, BlueprintSyncMessage.class, BlueprintSyncMessage::new);
-        registerMessage(++idx, SyncSettingsToServer.class, SyncSettingsToServer::new);
-        registerMessage(++idx, SyncPreviewCacheToServer.class, SyncPreviewCacheToServer::new);
+        registerMessage(++idx, BuildToolPlacementMessage.class, BuildToolPlacementMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, BlueprintSyncMessage.class, BlueprintSyncMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, SyncSettingsToServer.class, SyncSettingsToServer::new, LogicalSide.SERVER);
+        registerMessage(++idx, SyncPreviewCacheToServer.class, SyncPreviewCacheToServer::new, LogicalSide.SERVER);
 
-        registerMessage(++idx, NotifyClientAboutStructurePacksMessage.class, NotifyClientAboutStructurePacksMessage::new);
-        registerMessage(++idx, TransferStructurePackToClient.class, TransferStructurePackToClient::new);
-        registerMessage(++idx, ClientBlueprintRequestMessage.class, ClientBlueprintRequestMessage::new);
-        registerMessage(++idx, SyncPreviewCacheToClient.class, SyncPreviewCacheToClient::new);
+        registerMessage(++idx, NotifyClientAboutStructurePacksMessage.class, NotifyClientAboutStructurePacksMessage::new, LogicalSide.CLIENT);
+        registerMessage(++idx, TransferStructurePackToClient.class, TransferStructurePackToClient::new, LogicalSide.CLIENT);
+        registerMessage(++idx, ClientBlueprintRequestMessage.class, ClientBlueprintRequestMessage::new, LogicalSide.CLIENT);
+        registerMessage(++idx, SyncPreviewCacheToClient.class, SyncPreviewCacheToClient::new, LogicalSide.CLIENT);
 
-        registerMessage(++idx, ItemMiddleMouseMessage.class, ItemMiddleMouseMessage::new);
-        registerMessage(++idx, ScanToolTeleportMessage.class, ScanToolTeleportMessage::new);
-        registerMessage(++idx, AbsorbBlockMessage.class, AbsorbBlockMessage::new);
+        registerMessage(++idx, ItemMiddleMouseMessage.class, ItemMiddleMouseMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, ScanToolTeleportMessage.class, ScanToolTeleportMessage::new, LogicalSide.SERVER);
+        registerMessage(++idx, AbsorbBlockMessage.class, AbsorbBlockMessage::new, LogicalSide.SERVER);
 
         final IPayloadHandler<WrappedMessage> handler =
             (payload, context) -> handleMessage(payload.messageId(), payload.data(), context);
@@ -98,9 +94,10 @@ public class NetworkChannel
 
     private <MSG extends IMessage> void registerMessage(final int id,
         final Class<MSG> msgClazz,
-        final Function<FriendlyByteBuf, MSG> msgCreator)
+        final Function<FriendlyByteBuf, MSG> msgCreator,
+        @Nullable final LogicalSide executionSide)
     {
-        messagesTypes.put(id, new NetworkingMessageEntry<>(msgCreator, msgClazz));
+        messagesTypes.put(id, new NetworkingMessageEntry<>(msgCreator, msgClazz, executionSide));
         messageTypeToIdMap.put(msgClazz, id);
     }
 
@@ -260,43 +257,41 @@ public class NetworkChannel
         }
     }
 
-    private void handleMessage(final int messageId, final byte[] data, final IPayloadContext neoContext)
+    /**
+     * Decodes and runs a received message, unless it is unknown or meant for the other side.
+     */
+    public void handleMessage(final int messageId, final byte[] data, final IPayloadContext neoContext)
     {
+        final NetworkingMessageEntry<?> entry = messagesTypes.get(messageId);
+        if (entry == null)
+        {
+            throw new IllegalArgumentException("Unknown Structurize message id: " + messageId);
+        }
+
+        // Checked before decoding: the side that receives a message for the other side does not read its content.
+        final LogicalSide receivingSide = neoContext.flow().getReceptionSide();
+        if (entry.executionSide != null && receivingSide != entry.executionSide)
+        {
+            Log.getLogger().warn("Receiving {} at wrong side!", entry.clazz.getName());
+            return;
+        }
+
         final NetworkContext context = new NetworkContext(neoContext);
         final FriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(data), neoContext.player().registryAccess());
         final IMessage message;
         try
         {
-            if (messageId == 0)
-            {
-                message = new SplitPacketMessage(buffer);
-            }
-            else
-            {
-                final NetworkingMessageEntry<?> entry = messagesTypes.get(messageId);
-                if (entry == null)
-                {
-                    throw new IllegalArgumentException("Unknown Structurize message id: " + messageId);
-                }
-                message = entry.getCreator().apply(buffer);
-            }
+            message = entry.getCreator().apply(buffer);
         }
         finally
         {
             buffer.release();
         }
 
-        final LogicalSide receivingSide = neoContext.flow().getReceptionSide();
-        if (message.getExecutionSide() != null && receivingSide != message.getExecutionSide())
-        {
-            Log.getLogger().warn("Receiving {} at wrong side!", message.getClass().getName());
-            return;
-        }
-
         neoContext.enqueueWork(() -> message.onExecute(context, receivingSide == LogicalSide.SERVER));
     }
 
-    public Cache<Integer, Map<Integer, byte[]>> getMessageCache()
+    public SplitMessageCache getMessageCache()
     {
         return messageCache;
     }
@@ -316,16 +311,26 @@ public class NetworkChannel
         private final AtomicBoolean hasWarned = new AtomicBoolean(true);
         private final Function<FriendlyByteBuf, MSG> creator;
         private final Class<? extends IMessage> clazz;
+        /** The side the message runs on, the same as {@link IMessage#getExecutionSide()}; null for both. */
+        @Nullable
+        private final LogicalSide executionSide;
 
-        private NetworkingMessageEntry(final Function<FriendlyByteBuf, MSG> creator, final Class<? extends IMessage> clazz)
+        private NetworkingMessageEntry(final Function<FriendlyByteBuf, MSG> creator, final Class<? extends IMessage> clazz, @Nullable final LogicalSide executionSide)
         {
             this.creator = creator;
             this.clazz = clazz;
+            this.executionSide = executionSide;
         }
 
         public Function<FriendlyByteBuf, MSG> getCreator()
         {
             return creator;
+        }
+
+        @Nullable
+        public LogicalSide getExecutionSide()
+        {
+            return executionSide;
         }
 
         public void onSplitting(final int packetIndex)

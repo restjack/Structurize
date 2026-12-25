@@ -68,6 +68,7 @@ public class EventSubscriber
     @SubscribeEvent
     public static void onPlayerLogout(final PlayerEvent.PlayerLoggedOutEvent event)
     {
+        Network.getNetwork().getMessageCache().clear(event.getEntity().getUUID());
         BlueprintPlacementHandling.onPlayerLogout(event.getEntity().getUUID());
     }
 

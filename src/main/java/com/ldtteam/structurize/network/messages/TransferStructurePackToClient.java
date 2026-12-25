@@ -3,6 +3,7 @@ package com.ldtteam.structurize.network.messages;
 import com.ldtteam.structurize.storage.ClientStructurePackLoader;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 import net.neoforged.fml.LogicalSide;
 import com.ldtteam.structurize.network.NetworkContext;
@@ -37,6 +38,10 @@ public class TransferStructurePackToClient implements IMessage
         this.eol = buf.readBoolean();
         // Exact length prefix: the sender's buffer is growable, so its backing array is usually longer than its content.
         final int size = buf.readInt();
+        if (size < 0 || size > buf.readableBytes())
+        {
+            throw new DecoderException("Structure pack of " + size + " bytes, but only " + buf.readableBytes() + " bytes received");
+        }
         final byte[] data = new byte[size];
         buf.readBytes(data);
         this.payload = Unpooled.wrappedBuffer(data);
