@@ -85,6 +85,12 @@ public class BlueprintPlacementHandling
             return;
         }
 
+        // Complete and Pretty place the blueprint at once and for free.
+        if (!message.player.isCreative())
+        {
+            return;
+        }
+
         Utils.playSuccessSound(message.player);
         final BlockState anchor = blueprint.getBlockState(blueprint.getPrimaryBlockOffset());
         blueprint.setRotationMirror(RotationMirror.of(message.rotation, message.mirror), message.world);
