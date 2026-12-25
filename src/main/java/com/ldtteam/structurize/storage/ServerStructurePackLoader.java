@@ -9,6 +9,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufOutputStream;
 import io.netty.buffer.Unpooled;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
@@ -53,6 +54,11 @@ public class ServerStructurePackLoader
      * Map of the client sync requests that have to be handled yet.
      */
     private static Map<UUID, Map<String, Double>> clientSyncRequests = new HashMap<>();
+
+    /**
+     * The players whose sync request was handled since they logged in.
+     */
+    private static final Set<UUID> syncedPlayers = new HashSet<>();
 
     /**
      * Set after the client finished loading the schematics.
@@ -150,7 +156,6 @@ public class ServerStructurePackLoader
                         // Request to remote schematic server for update if necessary.
                     }
                 }
-                loadingState = ServerLoadingState.FINISHED_LOADING;
             }
             catch (Throwable t)
             {
@@ -158,6 +163,8 @@ public class ServerStructurePackLoader
             }
             finally
             {
+                // Also after a failure: the packs that were found are there, and the players wait for an answer.
+                loadingState = ServerLoadingState.FINISHED_LOADING;
                 StructurePacks.setFinishedLoading();
             }
         });
@@ -176,14 +183,26 @@ public class ServerStructurePackLoader
             return;
         }
 
-        if (loadingState == ServerLoadingState.FINISHED_LOADING)
-        {
-            handleClientUpdate(clientStructurePacks, player);
-        }
-        else
+        if (loadingState == ServerLoadingState.LOADING)
         {
             clientSyncRequests.put(player.getUUID(), clientStructurePacks);
         }
+        else
+        {
+            handleClientUpdate(clientStructurePacks, player);
+        }
+    }
+
+    /**
+     * Forget what a player who logs out was still to get. The client asks again after its next login.
+     */
+    @SubscribeEvent
+    public static void onPlayerLogout(final PlayerEvent.PlayerLoggedOutEvent event)
+    {
+        final UUID player = event.getEntity().getUUID();
+        syncedPlayers.remove(player);
+        clientSyncRequests.remove(player);
+        messageSendTasks.removeIf(task -> task.player.equals(player));
     }
 
     @SubscribeEvent
@@ -224,6 +243,12 @@ public class ServerStructurePackLoader
      */
     private static void handleClientUpdate(final Map<String, Double> clientStructurePacks, final ServerPlayer player)
     {
+        // The client asks once per login; packing the structure packs again for the same player would be wasted.
+        if (!syncedPlayers.add(player.getUUID()))
+        {
+            return;
+        }
+
         Network.getNetwork().sendToPlayer(new NotifyClientAboutStructurePacksMessage(StructurePacks.getPackMetas()), player);
 
         final UUID uuid = player.getUUID();
