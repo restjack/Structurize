@@ -68,6 +68,6 @@ public class ScanOnServerMessage implements IMessage
     @Override
     public void onExecute(final NetworkContext ctxIn, final boolean isLogicalServer)
     {
-        ItemScanTool.saveStructure(ctxIn.getSender().level(), ctxIn.getSender(), this.slot, saveEntities);
+        ItemScanTool.scanWithTool(ctxIn.getSender(), this.slot, saveEntities);
     }
 }

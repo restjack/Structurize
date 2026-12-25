@@ -11,6 +11,9 @@ public final class TranslationConstants
     public static final String MAX_SCHEMATIC_SIZE_REACHED = "item.sceptersteel.toobig";
 
     @NonNls
+    public static final String SCAN_AREA_NOT_NEAR = "item.sceptersteel.notnear";
+
+    @NonNls
     public static final String ANCHOR_POS_OUTSIDE_SCHEMATIC = "item.sceptersteel.badanchorpos";
     @NonNls
     public static final String NO_VALUE_SPEC = Constants.MOD_ID + ".gui.settings.novaluespec";

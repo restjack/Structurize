@@ -105,6 +105,7 @@
   "item.sceptersteel.scanfailure": "Scan failed to save",
   "item.sceptersteel.scanformat": "SCAN_%s",
   "item.sceptersteel.scansuccess": "Scan successfully saved as %s",
+  "item.sceptersteel.notnear": "The area to scan is too far away or not loaded, move closer to it",
   "item.sceptersteel.toobig": "Schematic too big, max allowed volume is %d blocks",
   "item.structurize.caliper": "Calipers",
   "item.structurize.sceptergold": "Build Tool",

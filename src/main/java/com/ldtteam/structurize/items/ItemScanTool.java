@@ -71,6 +71,7 @@ import java.util.stream.Collectors;
 import static com.ldtteam.structurize.api.util.constant.Constants.MOD_ID;
 import static com.ldtteam.structurize.api.util.constant.TranslationConstants.ANCHOR_POS_OUTSIDE_SCHEMATIC;
 import static com.ldtteam.structurize.api.util.constant.TranslationConstants.MAX_SCHEMATIC_SIZE_REACHED;
+import static com.ldtteam.structurize.api.util.constant.TranslationConstants.SCAN_AREA_NOT_NEAR;
 import static com.ldtteam.structurize.blockentities.interfaces.IBlueprintDataProviderBE.TAG_BLUEPRINTDATA;
 
 /**
@@ -83,6 +84,11 @@ public class ItemScanTool extends AbstractItemWithPosSelector implements IScroll
     private static final String NBT_NAME = "structurize:name";
     private static final String NBT_COMMAND_POS = "structurize:cmd_pos";
     private static final String NBT_DIMENSION = "structurize:dim";
+
+    /**
+     * How far from a player who is not in creative mode an area may be to be scanned with the tool.
+     */
+    private static final int MAX_SCAN_DISTANCE = 128;
 
     /**
      * Creates default scan tool item.
@@ -112,7 +118,7 @@ public class ItemScanTool extends AbstractItemWithPosSelector implements IScroll
         {
             if (playerIn.isShiftKeyDown())
             {
-                saveStructure(worldIn, playerIn, data.getCurrentSlotData(), true);
+                scanWithTool((ServerPlayer) playerIn, data.getCurrentSlotData(), true);
             }
         }
         else
@@ -130,6 +136,48 @@ public class ItemScanTool extends AbstractItemWithPosSelector implements IScroll
     public AbstractItemWithPosSelector getRegisteredItemInstance()
     {
         return ModItems.scanTool.get();
+    }
+
+    /**
+     * Scan for a player who uses the scan tool: it has to be in a hand, and the area has to be loaded and near the player.
+     *
+     * @param player       the player with the tool.
+     * @param slot         the scan data.
+     * @param saveEntities whether to scan in entities
+     */
+    public static void scanWithTool(final ServerPlayer player, final ScanToolData.Slot slot, final boolean saveEntities)
+    {
+        if (!(player.getMainHandItem().getItem() instanceof ItemScanTool) && !(player.getOffhandItem().getItem() instanceof ItemScanTool))
+        {
+            return;
+        }
+
+        final BoundingBox box = BoundingBox.fromCorners(slot.getBox().getPos1(), slot.getBox().getPos2());
+        // A box above the limit is refused in saveStructure, before anything in it is read.
+        if (!exceedsBlockLimit(box))
+        {
+            final boolean near = player.isCreative() || AABB.of(box).distanceToSqr(player.position()) <= MAX_SCAN_DISTANCE * MAX_SCAN_DISTANCE;
+            if (!near || !player.level().hasChunksAt(box.minX(), box.minZ(), box.maxX(), box.maxZ()))
+            {
+                player.sendSystemMessage(Component.translatable(SCAN_AREA_NOT_NEAR));
+                return;
+            }
+        }
+
+        saveStructure(player.level(), player, slot, saveEntities);
+    }
+
+    /**
+     * Whether a box has more blocks than the config allows, or a side that is too long for a blueprint.
+     */
+    private static boolean exceedsBlockLimit(final BoundingBox box)
+    {
+        // The corners can be any positions, so sides and volume are computed as long, and the sides are checked first.
+        final long x = (long) box.maxX() - box.minX() + 1;
+        final long y = (long) box.maxY() - box.minY() + 1;
+        final long z = (long) box.maxZ() - box.minZ() + 1;
+        return x > Short.MAX_VALUE || y > Short.MAX_VALUE || z > Short.MAX_VALUE
+            || x * y * z > Structurize.getConfig().getServer().schematicBlockLimit.get();
     }
 
     /**
@@ -156,7 +204,7 @@ public class ItemScanTool extends AbstractItemWithPosSelector implements IScroll
         }
 
         final BoundingBox box = BoundingBox.fromCorners(slot.getBox().getPos1(), slot.getBox().getPos2());
-        if (box.getXSpan() * box.getYSpan() * box.getZSpan() > Structurize.getConfig().getServer().schematicBlockLimit.get())
+        if (exceedsBlockLimit(box))
         {
             player.sendSystemMessage(Component.translatable(MAX_SCHEMATIC_SIZE_REACHED, Structurize.getConfig().getServer().schematicBlockLimit.get()));
             return;
