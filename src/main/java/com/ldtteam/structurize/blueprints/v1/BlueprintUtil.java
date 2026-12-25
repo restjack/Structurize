@@ -658,6 +658,11 @@ public class BlueprintUtil
             }
 
             final int oldDataVersion = tag.contains("mcversion") ? tag.getIntOr("mcversion", 0) : DEFAULT_FIXER_IF_NOT_FOUND;
+            if (oldDataVersion > SharedConstants.getCurrentVersion().dataVersion().version())
+            {
+                Log.getLogger().warn("Blueprint {} was saved by a newer Minecraft version (data version {}), its blocks may be missing",
+                  tag.getStringOr("name", ""), oldDataVersion);
+            }
 
             // Reading Pallete
             ListTag paletteTag = (ListTag) tag.get("palette");
