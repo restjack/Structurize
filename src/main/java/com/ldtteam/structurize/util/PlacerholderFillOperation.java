@@ -4,6 +4,7 @@ import com.ldtteam.structurize.blocks.ModBlocks;
 import com.ldtteam.structurize.operations.ITickedWorldOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -47,6 +48,12 @@ public class PlacerholderFillOperation implements ITickedWorldOperation
     private final ChangeStorage storage;
 
     /**
+     * The dimension the player asked in, null without a player.
+     */
+    @Nullable
+    private final ResourceKey<Level> dimension;
+
+    /**
      * Create a ScanToolOperation.
      *
      * @param startPos the start position.
@@ -67,11 +74,23 @@ public class PlacerholderFillOperation implements ITickedWorldOperation
         this.minDistToBlocks = minDistToBlocks;
         this.endPos = new BlockPos(Math.max(startPos.getX(), endPos.getX()), Math.max(startPos.getY(), endPos.getY()), Math.max(startPos.getZ(), endPos.getZ()));
         this.storage = new ChangeStorage(Component.literal("FILL_TOP_PLACEHOLDERS"), player != null ? player.getUUID() : UUID.randomUUID());
+        this.dimension = player != null ? player.level().dimension() : null;
+    }
+
+    @Override
+    public boolean targetsWorld(final ServerLevel world)
+    {
+        return dimension == world.dimension();
     }
 
     @Override
     public boolean apply(final ServerLevel world)
     {
+        if (dimension != null && !targetsWorld(world))
+        {
+            return false;
+        }
+
         fillSchematicTopWithPlaceholders(world, yStretch, circleRadiusMult, heightOffset, minDistToBlocks);
         return true;
     }

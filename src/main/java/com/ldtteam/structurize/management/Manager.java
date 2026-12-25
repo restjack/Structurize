@@ -4,7 +4,6 @@ import com.ldtteam.structurize.Structurize;
 import com.ldtteam.structurize.api.util.Shape;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.operations.ITickedWorldOperation;
-import com.ldtteam.structurize.operations.PlaceStructureOperation;
 import com.ldtteam.structurize.operations.RedoOperation;
 import com.ldtteam.structurize.operations.UndoOperation;
 import com.ldtteam.structurize.placement.StructurePlacementUtils;
@@ -99,7 +98,7 @@ public final class Manager
 
     public static void onWorldUnload(final ServerLevel world)
     {
-        scanToolOperationPool.removeIf(operation -> operation instanceof PlaceStructureOperation placement && placement.targetsWorld(world));
+        scanToolOperationPool.removeIf(operation -> operation.targetsWorld(world));
     }
 
     public static void onServerStopping()

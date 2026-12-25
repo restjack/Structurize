@@ -6,6 +6,7 @@ import com.ldtteam.structurize.management.Manager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -60,6 +61,12 @@ public class ChangeStorage
     private final UUID player;
 
     /**
+     * The dimension the changes were made in, null as long as nothing is recorded.
+     */
+    @Nullable
+    private ResourceKey<Level> dimension = null;
+
+    /**
      * Initiate an empty changeStorage to manually fill it.
      *
      * @param player the player owner of it.
@@ -72,6 +79,17 @@ public class ChangeStorage
     }
 
     /**
+     * The changes can only be undone or redone in the dimension they were made in.
+     *
+     * @param world the world to check.
+     * @return true if the changes were made in this world, or if there are none.
+     */
+    public boolean belongsTo(final Level world)
+    {
+        return dimension == null || dimension == world.dimension();
+    }
+
+    /**
      * Add a position storage to the list.
      *
      * @param place the place.
@@ -79,6 +97,7 @@ public class ChangeStorage
      */
     public void addPreviousDataFor(final BlockPos place, final Level world)
     {
+        dimension = world.dimension();
         blocks.computeIfAbsent(place, p -> new BlockChangeData()).withPreState(world.getBlockState(place)).withPreTE(world.getBlockEntity(place));
     }
 
@@ -90,6 +109,7 @@ public class ChangeStorage
      */
     public void addPostDataFor(final BlockPos place, final Level world)
     {
+        dimension = world.dimension();
         blocks.computeIfAbsent(place, p -> new BlockChangeData()).withPostState(world.getBlockState(place)).withPostTE(world.getBlockEntity(place));
     }
 
@@ -100,6 +120,10 @@ public class ChangeStorage
      */
     public void addEntities(final List<Entity> list)
     {
+        if (!list.isEmpty())
+        {
+            dimension = list.getFirst().level().dimension();
+        }
         removedEntities.addAll(list.stream()
             .map(entity -> EntityNbtHelper.save(entity, entity.level().registryAccess()))
             .filter(Objects::nonNull)
@@ -113,6 +137,7 @@ public class ChangeStorage
      */
     public void addToBeKilledEntity(final Entity entity)
     {
+        dimension = entity.level().dimension();
         addedEntities.add(entity);
     }
 
@@ -180,7 +205,7 @@ public class ChangeStorage
                 world.addFreshEntity(entity);
                 if (undoStorage != null)
                 {
-                    undoStorage.addedEntities.add(entity);
+                    undoStorage.addToBeKilledEntity(entity);
                 }
             }
         }

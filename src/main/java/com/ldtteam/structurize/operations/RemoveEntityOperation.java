@@ -4,12 +4,15 @@ import com.ldtteam.structurize.Structurize;
 import com.ldtteam.structurize.util.ChangeStorage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +38,12 @@ public class RemoveEntityOperation extends BaseOperation
     private final EntityType<?> entityType;
 
     /**
+     * The dimension the player asked in, null without a player.
+     */
+    @Nullable
+    private final ResourceKey<Level> dimension;
+
+    /**
      * Default constructor.
      *
      * @param startPos   the start pos to iterate from.
@@ -48,11 +57,23 @@ public class RemoveEntityOperation extends BaseOperation
         this.startPos = startPos;
         this.endPos = endPos;
         this.entityType = entityType;
+        this.dimension = player != null ? player.level().dimension() : null;
+    }
+
+    @Override
+    public boolean targetsWorld(final ServerLevel world)
+    {
+        return dimension == world.dimension();
     }
 
     @Override
     public boolean apply(final ServerLevel world)
     {
+        if (dimension != null && !targetsWorld(world))
+        {
+            return false;
+        }
+
         final List<Entity> list = world.getEntitiesOfClass(
             Entity.class,
             new AABB(Vec3.atLowerCornerOf(startPos), Vec3.atLowerCornerOf(endPos)));

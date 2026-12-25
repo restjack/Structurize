@@ -33,6 +33,12 @@ public class RedoOperation extends BaseOperation
     @Override
     public boolean apply(final ServerLevel world)
     {
-        return redoStorage.redo(world);
+        return redoStorage.belongsTo(world) && redoStorage.redo(world);
+    }
+
+    @Override
+    public boolean targetsWorld(final ServerLevel world)
+    {
+        return redoStorage.belongsTo(world);
     }
 }

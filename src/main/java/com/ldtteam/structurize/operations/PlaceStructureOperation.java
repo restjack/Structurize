@@ -52,6 +52,7 @@ public class PlaceStructureOperation extends BaseOperation
         this.currentPos = NULL_POS;
     }
 
+    @Override
     public boolean targetsWorld(final ServerLevel world)
     {
         return placer.getHandler().getWorld() == world;

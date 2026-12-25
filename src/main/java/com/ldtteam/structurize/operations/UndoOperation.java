@@ -45,6 +45,12 @@ public class UndoOperation extends BaseOperation
     @Override
     public boolean apply(final ServerLevel world)
     {
-        return undoStorage.undo(world, storage);
+        return undoStorage.belongsTo(world) && undoStorage.undo(world, storage);
+    }
+
+    @Override
+    public boolean targetsWorld(final ServerLevel world)
+    {
+        return undoStorage.belongsTo(world);
     }
 }

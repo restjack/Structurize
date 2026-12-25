@@ -15,6 +15,17 @@ public interface ITickedWorldOperation
     boolean apply(ServerLevel world);
 
     /**
+     * Whether this operation waits for the given world. Such an operation is dropped when the world unloads.
+     *
+     * @param world the world to check.
+     * @return true if it only runs in this world.
+     */
+    default boolean targetsWorld(final ServerLevel world)
+    {
+        return false;
+    }
+
+    /**
      * Get the current change storage of this operation.
      *
      * @return the ChangeStorage object.

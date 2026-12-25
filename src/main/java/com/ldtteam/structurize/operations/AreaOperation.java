@@ -6,8 +6,11 @@ import com.ldtteam.structurize.network.messages.UpdateClientRender;
 import com.ldtteam.structurize.util.ChangeStorage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +25,12 @@ public abstract class AreaOperation extends BaseOperation
      * The player who initiated the area operation.
      */
     protected final Player player;
+
+    /**
+     * The dimension the player started the operation in, null without a player.
+     */
+    @Nullable
+    private final ResourceKey<Level> dimension;
 
     /**
      * The start position to iterate from.
@@ -55,6 +64,7 @@ public abstract class AreaOperation extends BaseOperation
     {
         super(new ChangeStorage(storageText, player != null ? player.getUUID() : UUID.randomUUID()));
         this.player = player;
+        this.dimension = player != null ? player.level().dimension() : null;
         this.startPos = new BlockPos.MutableBlockPos(Math.min(startPos.getX(), endPos.getX()), Math.min(startPos.getY(), endPos.getY()), Math.min(startPos.getZ(), endPos.getZ()));
         this.endPos = new BlockPos.MutableBlockPos(Math.max(startPos.getX(), endPos.getX()), Math.max(startPos.getY(), endPos.getY()), Math.max(startPos.getZ(), endPos.getZ()));
         for (int x = startPos.getX(); x <= endPos.getX(); x++)
@@ -73,13 +83,20 @@ public abstract class AreaOperation extends BaseOperation
     {
         super(new ChangeStorage(storageText, player != null ? player.getUUID() : UUID.randomUUID()));
         this.player = player;
+        this.dimension = player != null ? player.level().dimension() : null;
         this.workPosList = workPosList;
+    }
+
+    @Override
+    public boolean targetsWorld(final ServerLevel world)
+    {
+        return dimension == world.dimension();
     }
 
     @Override
     public final boolean apply(final ServerLevel world)
     {
-        if (player != null && player.level().dimension() != world.dimension())
+        if (dimension != null && !targetsWorld(world))
         {
             return false;
         }
